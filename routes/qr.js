@@ -1,11 +1,13 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const qrController = require("../controllers/qrControllers");
 
-router.get("/table/:table_id", qrController.genererQRCodeTable);   // GET simple
-router.post("/table/:table_id", qrController.genererQRCodeTable);  // POST depuis frontend
-router.post("/generate-all", qrController.genererTousLesQR);       // Générer tous
-router.delete("/table/:table_id", qrController.supprimerQR);       // Supprimer
-router.get("/all", qrController.getAllQR);                         // Récupérer tous
+import {genererQRCodeTable, genererTousLesQR, supprimerQR, getAllQR} from "../controllers/qrControllers.js";
 
-module.exports = router;
+// Routes QR
+router.get("/table/:table_id", genererQRCodeTable);   // GET simple
+router.post("/table/:table_id", genererQRCodeTable);  // POST depuis frontend
+router.post("/generate-all", genererTousLesQR);       // Générer tous
+router.delete("/table/:table_id", supprimerQR);       // Supprimer
+router.get("/all", getAllQR);                         // Récupérer tous
+
+export default router;

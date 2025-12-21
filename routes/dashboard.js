@@ -1,8 +1,9 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const dashboardController = require("../controllers/dashboardControllers");
 
-router.get("/stats", dashboardController.getStats);
-router.get("/top-plats", dashboardController.getTopPlats);
+import { getStats, getTopPlats } from "../controllers/dashboardControllers.js";
 
-module.exports = router;
+router.get("/stats", getStats);
+router.get("/top-plats", getTopPlats);
+
+export default router;

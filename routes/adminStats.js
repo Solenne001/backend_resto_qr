@@ -1,7 +1,8 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const adminStats = require("../controllers/adminStatControllers");
 
-router.get("/stats", adminStats.getStats);
+import {getStats} from "../controllers/adminStatControllers.js";
 
-module.exports = router;
+router.get("/stats", getStats);
+
+export default router;

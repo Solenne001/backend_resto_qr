@@ -1,52 +1,57 @@
-const db = require("../config/db");
-const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
+import db from "../config/db.js";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
-exports.login = async (req, res) => {
+// ======================
+// 📌 LOGIN ADMIN
+// ======================
+export const login = async (req, res) => {
   try {
-    // Vérifie que req.body existe
-    if (!req.body) {
-      return res.status(400).json({ message: "Données manquantes" });
-    }
+    console.log("🔥 LOGIN HIT");
+    console.log("📥 BODY REÇU :", req.body);
 
-    const email = req.body.email?.trim().toLowerCase();
-    const password = req.body.password;
+    const { email, password } = req.body || {};
 
     if (!email || !password) {
-      return res.status(400).json({ message: "Email et mot de passe requis" });
-    }
-
-    // Requête MySQL avec Promise
-    const sql = "SELECT * FROM utilisateurs WHERE LOWER(TRIM(email)) = ?";
-    const queryPromise = (sql, values) =>
-      new Promise((resolve, reject) => {
-        db.query(sql, values, (err, result) => {
-          if (err) reject(err);
-          else resolve(result);
-        });
+      return res.status(400).json({
+        message: "Email et mot de passe requis",
       });
-
-    const result = await queryPromise(sql, [email]);
-
-    if (result.length === 0) {
-      return res.status(400).json({ message: "Email ou mot de passe incorrect" });
     }
 
-    const user = result[0];
+    const normalizedEmail = email.trim().toLowerCase();
 
+    // 🔍 Récupérer utilisateur
+    const [rows] = await db.query(
+      "SELECT * FROM utilisateurs WHERE LOWER(TRIM(email)) = ?",
+      [normalizedEmail]
+    );
+
+    if (rows.length === 0) {
+      return res.status(400).json({
+        message: "Email ou mot de passe incorrect",
+      });
+    }
+
+    const user = rows[0];
+
+    // 🔐 Vérification mot de passe
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(400).json({ message: "Email ou mot de passe incorrect" });
+      return res.status(400).json({
+        message: "Email ou mot de passe incorrect",
+      });
     }
 
-    // Génération du token JWT
+    // 🎟️ Génération JWT
     const token = jwt.sign(
       { id: user.id, role: user.role },
-      process.env.JWT_SECRET || "SECRET_KEY", // utiliser une variable d'environnement
+      process.env.JWT_SECRET || "SECRET_KEY",
       { expiresIn: "1d" }
     );
 
-    res.json({
+    console.log("✅ LOGIN OK :", user.email);
+
+    return res.json({
       message: "Connexion réussie",
       token,
       user: {
@@ -56,50 +61,61 @@ exports.login = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Erreur serveur" });
+    console.error("❌ ERREUR LOGIN :", error);
+    return res.status(500).json({ message: "Erreur serveur" });
   }
 };
 
-exports.register = async (req, res) => {
+// ======================
+// 📌 REGISTER ADMIN
+// ======================
+export const register = async (req, res) => {
   try {
-    const { email, password, secret } = req.body;
+    console.log("📝 REGISTER HIT", req.body);
 
-    // Vérifie les champs
+    const { email, password, secret } = req.body || {};
+
     if (!email || !password || !secret) {
-      return res.status(400).json({ message: "Champs requis manquants" });
+      return res.status(400).json({
+        message: "Champs requis manquants",
+      });
     }
 
-    // Vérifie le secret
     if (secret !== process.env.ADMIN_SECRET) {
-      return res.status(403).json({ message: "Secret admin invalide" });
+      return res.status(403).json({
+        message: "Secret admin invalide",
+      });
     }
 
-    // Normalisation email
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Vérifie si l'admin existe déjà
-    const [rows] = await db.execute(
-      "SELECT * FROM utilisateurs WHERE LOWER(TRIM(email)) = ?",
+    // 🔍 Vérifier doublon
+    const [existing] = await db.query(
+      "SELECT id FROM utilisateurs WHERE LOWER(TRIM(email)) = ?",
       [normalizedEmail]
     );
 
-    if (rows.length > 0) {
-      return res.status(400).json({ message: "Email déjà utilisé" });
+    if (existing.length > 0) {
+      return res.status(400).json({
+        message: "Email déjà utilisé",
+      });
     }
 
-    // Hash du mot de passe
+    // 🔐 Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Insérer dans la DB
-    await db.execute(
+    await db.query(
       "INSERT INTO utilisateurs (email, password, role) VALUES (?, ?, 'admin')",
       [normalizedEmail, hashedPassword]
     );
 
-    res.status(201).json({ message: "Admin créé avec succès" });
-  } catch (err) {
-    console.error("Erreur register:", err);
-    res.status(500).json({ message: "Erreur serveur" });
+    console.log("✅ ADMIN CRÉÉ :", normalizedEmail);
+
+    return res.status(201).json({
+      message: "Admin créé avec succès",
+    });
+  } catch (error) {
+    console.error("❌ ERREUR REGISTER :", error);
+    return res.status(500).json({ message: "Erreur serveur" });
   }
 };

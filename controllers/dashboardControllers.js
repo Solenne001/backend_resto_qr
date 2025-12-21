@@ -1,7 +1,7 @@
-const db = require("../config/db");
+import db from "../config/db.js";
 
 // ------- Stats globales pour dashboard -------
-exports.getStats = (req, res) => {
+export const getStats = async (req, res) => {
   const sql = `
     SELECT 
       (SELECT SUM(total) FROM commandes WHERE DATE(created_at)=CURDATE()) AS totalJour,
@@ -9,15 +9,17 @@ exports.getStats = (req, res) => {
       (SELECT COUNT(*) FROM commandes) AS nbCommandes
   `;
 
-  db.query(sql, (err, result) => {
-    if (err) return res.status(500).json({ message: "Erreur serveur", err });
-
+  try {
+    const [result] = await db.query(sql); // pas de callback !
     res.json(result[0]);
-  });
+  } catch (err) {
+    console.error("Erreur récupération stats :", err);
+    res.status(500).json({ message: "Erreur serveur", error: err.message });
+  }
 };
 
 // ------- Top 5 plats vendus -------
-exports.getTopPlats = (req, res) => {
+export const getTopPlats = async (req, res) => {
   const sql = `
     SELECT p.nom AS name, COUNT(ci.plat_id) AS qty
     FROM commande_items ci
@@ -29,8 +31,11 @@ exports.getTopPlats = (req, res) => {
     LIMIT 5
   `;
 
-  db.query(sql, (err, result) => {
-    if (err) return res.status(500).json({ message: "Erreur serveur", err });
+  try {
+    const [result] = await db.query(sql); // async/await
     res.json(result);
-  });
+  } catch (err) {
+    console.error("Erreur récupération top plats :", err);
+    res.status(500).json({ message: "Erreur serveur", error: err.message });
+  }
 };

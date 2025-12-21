@@ -1,13 +1,13 @@
-const QRCode = require("qrcode");
-const db = require("../config/db"); // assure-toi que c'est mysql2 classique
+import QRCode from "qrcode";
+import db from "../config/db.js"; // Assure-toi que c'est mysql2/promise
 
-// Générer QR pour 1 table (POST ou GET)
-exports.genererQRCodeTable = async (req, res) => {
+// 🔹 Générer QR pour 1 table
+export const genererQRCodeTable = async (req, res) => {
   try {
     const { table_id } = req.params;
 
     // Vérifier doublon
-    const [existing] = await db.promise().query(
+    const [existing] = await db.query(
       "SELECT * FROM qr_codes WHERE table_id = ?",
       [table_id]
     );
@@ -19,7 +19,7 @@ exports.genererQRCodeTable = async (req, res) => {
     const qrCodeData = await QRCode.toDataURL(url);
 
     // Insérer dans la BD
-    await db.promise().query(
+    await db.query(
       "INSERT INTO qr_codes (table_id, qr_url) VALUES (?, ?)",
       [table_id, url]
     );
@@ -27,19 +27,19 @@ exports.genererQRCodeTable = async (req, res) => {
     res.json({ table_id, qrCode: qrCodeData, url });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Erreur génération QR code" });
+    res.status(500).json({ message: "Erreur génération QR code", error: err.message });
   }
 };
 
-// Générer QR pour toutes les tables
-exports.genererTousLesQR = async (req, res) => {
+// 🔹 Générer QR pour toutes les tables
+export const genererTousLesQR = async (req, res) => {
   try {
     const tables = req.body.tables || [];
     const qrList = [];
 
     for (let table_id of tables) {
       // Vérifier doublon
-      const [existing] = await db.promise().query(
+      const [existing] = await db.query(
         "SELECT * FROM qr_codes WHERE table_id = ?",
         [table_id]
       );
@@ -48,7 +48,7 @@ exports.genererTousLesQR = async (req, res) => {
       const url = `${process.env.FRONT_URL || "http://localhost:3000"}/commande/${table_id}`;
       const qrCode = await QRCode.toDataURL(url);
 
-      await db.promise().query(
+      await db.query(
         "INSERT INTO qr_codes (table_id, qr_url) VALUES (?, ?)",
         [table_id, url]
       );
@@ -59,27 +59,27 @@ exports.genererTousLesQR = async (req, res) => {
     res.json(qrList);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Erreur génération QR codes" });
+    res.status(500).json({ message: "Erreur génération QR codes", error: err.message });
   }
 };
 
-// Supprimer un QR
-exports.supprimerQR = async (req, res) => {
+// 🔹 Supprimer un QR
+export const supprimerQR = async (req, res) => {
   try {
     const { table_id } = req.params;
 
-    await db.promise().query("DELETE FROM qr_codes WHERE table_id = ?", [table_id]);
+    await db.query("DELETE FROM qr_codes WHERE table_id = ?", [table_id]);
     res.json({ message: `QR table ${table_id} supprimé` });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Erreur suppression QR" });
+    res.status(500).json({ message: "Erreur suppression QR", error: err.message });
   }
 };
 
-// Récupérer tous les QR existants
-exports.getAllQR = async (req, res) => {
+// 🔹 Récupérer tous les QR existants
+export const getAllQR = async (req, res) => {
   try {
-    const [rows] = await db.promise().query("SELECT * FROM qr_codes ORDER BY table_id ASC");
+    const [rows] = await db.query("SELECT * FROM qr_codes ORDER BY table_id ASC");
 
     // Générer QR pour l’affichage
     const qrList = await Promise.all(
@@ -92,6 +92,6 @@ exports.getAllQR = async (req, res) => {
     res.json(qrList);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Erreur récupération QR" });
+    res.status(500).json({ message: "Erreur récupération QR", error: err.message });
   }
 };
